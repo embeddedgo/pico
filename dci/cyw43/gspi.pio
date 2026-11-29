@@ -1,0 +1,45 @@
+// Copyright 2026 The Embedded Go Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+.program GSPIslowClk
+	.out 32 left auto
+	.in  32 left auto
+	.set 1
+	.side_set 1
+
+waitForCmd:
+	out  x, 32        side 0
+	out  y, 32        side 0
+txLoop:
+	out  pins, 1      side 0
+	jmp  x--, txLoop  side 1
+	set  pindirs, 0   side 0
+	jmp  !y, end      side 0
+rxLoop:
+	in   pins, 1      side 1
+	jmp  y--, rxLoop  side 0
+end:
+	irq 0 rel         side 0
+
+
+.program GSPIfastClk
+	.out 32 left auto
+	.in  32 left auto
+	.set 1
+	.side_set 1
+
+waitForCmd:
+	out  x, 32        side 0
+	out  y, 32        side 0
+txLoop:
+	out  pins, 1      side 0
+	jmp  x--, txLoop  side 1
+	set  pindirs, 0   side 0
+	jmp  !y, end      side 0  // Don't touch clk in case of a write-only
+	nop               side 1  // transaction. Do it here instead.
+rxLoop:
+	in   pins, 1      side 0
+	jmp  y--, rxLoop  side 1
+end:
+	irq 0 rel         side 0
