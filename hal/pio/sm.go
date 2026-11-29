@@ -92,22 +92,23 @@ func (sm *SM) Configure(prog Program, pos, initPC int) {
 }
 
 // SetClkFreq configures the SM to run at the given frequency. It returns the
-// actual frequency which may differ from the freq due to rounding. Sea also
-// SetClkDiv.
-func (sm *SM) SetClkFreq(freq int64) (actual int64) {
+// actual frequency which may differ from the freq due to rounding. If obtaining
+// the actual frequency requires a fractional divider it will cause momentary
+// increase in frequency to max. Sea also SetClkDiv.
+func (sm *SM) SetClkFreq(freq int64) (actual, max int64) {
 	pclk := clock.PERI.Freq()
 	div := pclk * 256 / freq
 	if div>>24 != 0 {
-		return
+		return -1, -1
 	}
 	sm.r.CLKDIV.Store(uint32(div) << FRACn)
-	return pclk * 256 / div
+	return pclk * 256 / div, pclk / (div >> 8)
 }
 
 // SetClkDiv configures the SM to run at the clock equal to
 // clock.PERI.Freq() * 256 / (divInt * 256 + divFrac). See also SetClkFerq.
 func (sm *SM) SetClkDiv(divInt, divFrac uint) {
-	sm.r.CLKDIV.Store(uint32(divInt<<16+divFrac<<8) << FRACn)
+	sm.r.CLKDIV.Store(uint32(divInt<<8+divFrac) << FRACn)
 }
 
 // SetPinBase sets the base pin for out, set and sideset operations.
@@ -301,14 +302,14 @@ func (sm *SM) UsePin(pin iomux.Pin, sig Signal) {
 	)
 	switch sig {
 	case In:
-		pinCfg = iomux.InpEn | iomux.OutDis
+		pinCfg = iomux.OutDis | iomux.InpEn
 	case Out:
-		pinCfg = iomux.D4mA
+		pinCfg = iomux.D8mA | iomux.FastSR
 		pinDir = 1
 	case InOut:
-		pinCfg = iomux.InpEn | iomux.D4mA
+		pinCfg = iomux.D8mA | iomux.FastSR | iomux.InpEn
 	case OutIn:
-		pinCfg = iomux.InpEn | iomux.D4mA
+		pinCfg = iomux.D8mA | iomux.FastSR | iomux.InpEn
 		pinDir = 1
 	}
 	pin.SetAltFunc(iomux.PIO0 + iomux.AltFunc(sm.Num()))
