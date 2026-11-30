@@ -6,7 +6,6 @@ package pio
 
 import (
 	"errors"
-	"math/bits"
 	"structs"
 	"sync/atomic"
 	"unsafe"
@@ -23,13 +22,13 @@ type PIO struct {
 }
 
 const (
-	pioNum  = 2
+	pioNum  = 3
 	pioStep = 0x100000
 )
 
 // Block returns the n-th instance of the Programable IO Block
 func Block(n int) *PIO {
-	if uint(n) > pioNum {
+	if uint(n) >= pioNum {
 		panic("wrong PIO number")
 	}
 	addr := mmap.PIO0_BASE + uintptr(n)*pioStep
@@ -59,21 +58,36 @@ func (pio *PIO) SM(n int) *SM {
 	//return SM{&pio.p, uint(n)}
 }
 
-var smAllocMasks = [pioNum]uint32{0xffff_ffff, 0xffff_ffff}
+var smAllocBits uint32
+
+func allocSM(pn int) *SM {
+	i := uint(0)
+	stop := uint(pioNum * smNum)
+	if pn != -1 {
+		if uint(pn) >= pioNum {
+			panic("wrong PIO number")
+		}
+		i = uint(pn) * smNum
+		stop = i + smNum
+	}
+	p := &smAllocBits
+	for i < stop {
+		bit := uint32(1) << i
+		bits := atomic.LoadUint32(p)
+		if bits&bit == 0 && atomic.CompareAndSwapUint32(p, bits, bits|bit) {
+			break
+		}
+		i++
+	}
+	if i == stop {
+		return nil
+	}
+	return Block(int(i / smNum)).SM(int(i % smNum))
+}
 
 // AllocSM allocates a free state machine in pio.
 func (pio *PIO) AllocSM() *SM {
-	p := &smAllocMasks[pio.Num()]
-	for {
-		m := *p
-		i := bits.TrailingZeros32(m)
-		if i >= smNum {
-			return nil
-		}
-		if atomic.CompareAndSwapUint32(p, m, m&^(1<<uint(i))) {
-			return pio.SM(i)
-		}
-	}
+	return allocSM(pio.Num())
 }
 
 // Load loads the PIO program into the instruction memory starting at the given

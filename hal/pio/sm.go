@@ -22,6 +22,11 @@ type SM struct {
 	r SMRegs
 }
 
+// AllocSM allocates a free state machine in any PIO.
+func AllocSM() *SM {
+	return allocSM(-1)
+}
+
 func (sm *SM) PIO() *PIO {
 	addr := uintptr(unsafe.Pointer(sm)) &^ (pioStep - 1)
 	return (*PIO)(unsafe.Pointer(addr))
@@ -39,7 +44,8 @@ func (sm *SM) Regs() *SMRegs {
 
 // Free frees the state machine so it can be allocated again by PIO.AllocSM.
 func (sm *SM) Free() {
-	atomic.OrUint32(&smAllocMasks[sm.PIO().Num()], 1<<uint(sm.Num()))
+	bi := uint(sm.PIO().Num()*smNum + sm.Num())
+	atomic.AndUint32(&smAllocBits, ^(1 << bi))
 }
 
 // Disable disables the state machine (stops executing program).
