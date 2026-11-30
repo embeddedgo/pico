@@ -7,7 +7,6 @@ package pio
 import (
 	"errors"
 	"structs"
-	"sync/atomic"
 	"unsafe"
 
 	"github.com/embeddedgo/pico/hal/internal"
@@ -58,36 +57,9 @@ func (pio *PIO) SM(n int) *SM {
 	//return SM{&pio.p, uint(n)}
 }
 
-var smAllocBits uint32
-
-func allocSM(pn int) *SM {
-	i := uint(0)
-	stop := uint(pioNum * smNum)
-	if pn != -1 {
-		if uint(pn) >= pioNum {
-			panic("wrong PIO number")
-		}
-		i = uint(pn) * smNum
-		stop = i + smNum
-	}
-	p := &smAllocBits
-	for i < stop {
-		bit := uint32(1) << i
-		bits := atomic.LoadUint32(p)
-		if bits&bit == 0 && atomic.CompareAndSwapUint32(p, bits, bits|bit) {
-			break
-		}
-		i++
-	}
-	if i == stop {
-		return nil
-	}
-	return Block(int(i / smNum)).SM(int(i % smNum))
-}
-
 // AllocSM allocates a free state machine in pio.
 func (pio *PIO) AllocSM() *SM {
-	return allocSM(pio.Num())
+	return AllocSM(pio.Num())
 }
 
 // Load loads the PIO program into the instruction memory starting at the given

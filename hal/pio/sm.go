@@ -22,9 +22,32 @@ type SM struct {
 	r SMRegs
 }
 
-// AllocSM allocates a free state machine in any PIO.
-func AllocSM() *SM {
-	return allocSM(-1)
+var smAllocBits uint32
+
+// AllocSM alocates a free state mashine in the pn PIO or in any PIO if pn=-1.
+func AllocSM(pn int) *SM {
+	i := uint(0)
+	stop := uint(pioNum * smNum)
+	if pn != -1 {
+		if uint(pn) >= pioNum {
+			panic("wrong PIO number")
+		}
+		i = uint(pn) * smNum
+		stop = i + smNum
+	}
+	p := &smAllocBits
+	for i < stop {
+		bit := uint32(1) << i
+		bits := atomic.LoadUint32(p)
+		if bits&bit == 0 && atomic.CompareAndSwapUint32(p, bits, bits|bit) {
+			break
+		}
+		i++
+	}
+	if i == stop {
+		return nil
+	}
+	return Block(int(i / smNum)).SM(int(i % smNum))
 }
 
 func (sm *SM) PIO() *PIO {

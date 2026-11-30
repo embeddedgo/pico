@@ -22,7 +22,7 @@ type GSPI struct {
 }
 
 func NewGSPI(pioBlock int, clk, miso, mosi, csn, pwr iomux.Pin, maxFreqHz int64) *GSPI {
-	sm := pio.Block(pioBlock).AllocSM()
+	sm := pio.AllocSM(pioBlock)
 	if sm == nil {
 		return nil
 	}
