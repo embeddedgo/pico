@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+// Package cyw43 provides drivers for the data and control interface of the
+// CYW43 family WiFi/Bluetooth chips.
 package cyw43
 
 import (
@@ -13,6 +15,8 @@ import (
 	"github.com/embeddedgo/pico/hal/system/clock"
 )
 
+// A GSPI is a driver to the generic SPI interface used by the CYW43 family of
+// WiFi SoCs. It implements the github.com/soypat/cyw43439.cmdBus interface.
 type GSPI struct {
 	sm       *pio.SM
 	status   uint32
@@ -21,6 +25,13 @@ type GSPI struct {
 	statusEn bool
 }
 
+// NewGSPI returns a ready to use gSPI driver. Internally it allocates and
+// configures a free PIO state machine in the specified PIO block or in any PIO
+// if pioBlock=-1. It also appropriately configures the provided pins (use
+// miso=mosi for the Pico 2 W like half-duplex configuration). The maxFreqHz
+// specifies the maximum permissible SPI clock frequency. Use no more than 33e6
+// in case of the Pico 2 W, because of the 470 Ω resistor that limits the MISO
+// slew rate. The reading of the status word is enabled by default.
 func NewGSPI(pioBlock int, clk, miso, mosi, csn, pwr iomux.Pin, maxFreqHz int64) *GSPI {
 	sm := pio.AllocSM(pioBlock)
 	if sm == nil {
@@ -50,15 +61,15 @@ func NewGSPI(pioBlock int, clk, miso, mosi, csn, pwr iomux.Pin, maxFreqHz int64)
 	sm.Exec(pio.IRQ(0, false, false, pio.Rel, 0)) // ready for new transaction
 	sm.Enable()
 
-	csn.Setup(iomux.D4mA)
+	csn.Setup(iomux.D8mA)
 	csnBit := gpio.UsePin(csn)
 	csnBit.Set()
 	csnBit.EnableOut()
-	pwr.Setup(iomux.D4mA)
+	pwr.Setup(iomux.D8mA)
 	pwrBit := gpio.UsePin(pwr)
 	pwrBit.EnableOut()
 
-	return &GSPI{sm: sm, csn: csnBit, pwr: pwrBit}
+	return &GSPI{sm: sm, csn: csnBit, pwr: pwrBit, statusEn: true}
 }
 
 func wait(sm *pio.SM, clear bool) {
@@ -108,6 +119,7 @@ func (spi *GSPI) CmdWrite(cmd uint32, p []uint32) error {
 	return nil
 }
 
+// EnableStatus enables/disables the reading of the status word.
 func (spi *GSPI) EnableStatus(en bool) {
 	spi.statusEn = en
 }
