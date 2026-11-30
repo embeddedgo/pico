@@ -27,8 +27,8 @@ Go programs use both ARM cores. The RISCV mode is currently not supported.
    Then install the Embedded Go toolchain using the following two commands:
 
    ```sh
-   go install github.com/embeddedgo/dl/go1.24.5-embedded@latest
-   go1.24.5-embedded download
+   go install github.com/embeddedgo/dl/go1.26.11-embedded@latest
+   go1.26.11-embedded download
    ```
 
 2. Install egtool.
